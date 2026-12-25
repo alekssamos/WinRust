@@ -1,5 +1,6 @@
 //! Hit testing, clicks and the window procedure.
 use super::*;
+use windows_sys::Win32::System::Threading::GetCurrentThreadId;
 
 /// Clickable thing under the cursor (ID_*). While a panel is up only its buttons count; while a job runs nothing does.
 pub(crate) unsafe fn hit(hwnd: HWND, lp: isize) -> Option<usize> {
@@ -252,16 +253,24 @@ pub(crate) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: 
                 click(hwnd, i);
             }
         }
-        WM_KEYDOWN if SETTINGS.get().is_some() && wp as u16 == VK_ESCAPE => {
-            SETTINGS.set(None);
-            InvalidateRect(hwnd, null(), 0);
+        WM_GETOBJECT => {
+            a11y::log(&format!("WM_GETOBJECT wParam={wp:#x} lParam={lp:#x} hwnd={:#x} thread={}", hwnd as usize, GetCurrentThreadId()));
+            return DefWindowProcW(hwnd, msg, wp, lp);
         }
-        WM_KEYDOWN if DIALOG.with_borrow(|d| d.is_some()) => match wp as u16 {
-            VK_ESCAPE => close_dialog(hwnd, false),
-            VK_RETURN if DIALOG.with_borrow(|d| d.as_ref().is_some_and(|d| !d.danger)) => close_dialog(hwnd, true), // a dangerous one needs the click
-
-            _ => {}
-        },
+        WM_KEYDOWN => {
+            let vk = wp as u16;
+            a11y::log(&format!("WM_KEYDOWN vk={vk:#x} wParam={wp:#x} lParam={lp:#x} thread={}", GetCurrentThreadId()));
+            if a11y::key(hwnd, vk) {
+                InvalidateRect(hwnd, null(), 0);
+            }
+        }
+        WM_SETFOCUS | WM_KILLFOCUS => {
+            a11y::log(&format!("WM_FOCUS msg={msg:#x} thread={}", GetCurrentThreadId()));
+        }
+        WM_LBUTTONDOWN => {
+            a11y::log(&format!("WM_LBUTTONDOWN lp={lp:#x}"));
+            return DefWindowProcW(hwnd, msg, wp, lp);
+        }
         WM_LANG_DONE => lang_changed(hwnd, wp != 0),
         WM_DONE => finished(hwnd),
         WM_TIMER if wp == 1 => {

@@ -291,9 +291,9 @@ fn main() {
         let style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
         let mut r = RECT { left: 0, top: 0, right: (WIN_W * s) as i32, bottom: (WIN_H * s) as i32 };
         AdjustWindowRect(&mut r, style, 0);
-        let title = wide("WinRust");
+        let title = wide("WinRust [a11y-v2]");
         let hwnd = CreateWindowExW(0, cls.as_ptr(), title.as_ptr(), style | WS_VISIBLE, CW_USEDEFAULT, CW_USEDEFAULT, r.right - r.left, r.bottom - r.top, null_mut(), null_mut(), hi, null());
-        winrust_common::icons::apply(hwnd, 1);
+        winrust_common::icons::apply(hwnd, 1); a11y::log(&format!("START pid={} exe={:?} hwnd={:#x}", std::process::id(), env::current_exe().ok(), hwnd as usize));
         let h = hwnd as isize;
         thread::spawn(move || {
             if update::look_for_update().is_some() {

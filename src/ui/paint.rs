@@ -78,6 +78,7 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
         button(&ui, closeb, t!("Готово", "Done", ja: "完了", pt: "Concluído", zh: "完成", es: "Listo", de: "Fertig", fr: "Terminé", tr: "Tamamlandı", tw: "完成", uk: "Готово"), 0, hot(ID_CANCEL));
     }
 
+    a11y::draw_ring(&ui, w);
     GdipDeleteGraphics(g);
     BitBlt(hdc, 0, 0, cw, ch, mem, 0, 0, SRCCOPY);
     SelectObject(mem, ob);
@@ -95,7 +96,7 @@ pub(crate) unsafe fn footer(ui: &Ui, s: &State, hover: Option<usize>) {
     let link = |id: usize| if hot(id) { TEXT } else { LIT };
     let left = DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS;
 
-    ui.text(&format!("WinRust {}", update::current()), [PAD, UP_T, PAD + 130.0, UP_T + LINK_H], 12.0, 400, lerp(DIM, HEAD, 0.15), left);
+    ui.text(&format!("WinRust {} · a11y-v2", update::current()), [PAD, UP_T, PAD + 170.0, UP_T + LINK_H], 12.0, 400, lerp(DIM, HEAD, 0.15), left);
     if let Some(v) = update::NEWER.lock().unwrap().clone() {
         ui.text(&tf!("Новая версия {} ›", "New version {} ›", ja: "新しいバージョン {} ›", pt: "Nova versão {} ›", zh: "新版本 {} ›", es: "Nueva versión {} ›", de: "Neue Version {} ›", fr: "Nouvelle version {} ›", tr: "Yeni sürüm {} kapıda ›", tw: "新版本 {} ›", uk: "Нова версія {} ›", v), update_box(), 12.0, 600, link(ID_UPDATE), left);
     }
