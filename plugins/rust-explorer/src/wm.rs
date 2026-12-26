@@ -43,6 +43,8 @@ pub(crate) const WM_LOOK: u32 = WM_APP + 46; // pictures are missing on screen: 
 pub(crate) const WM_ROWS: u32 = WM_APP + 48; // folder reader -> UI: wp = Box<listing::Answer>
 pub(crate) const WM_LINK_MADE: u32 = WM_APP + 49; // worker of the New shortcut dialog -> dialog: wp = Box<Result<file, error text>>
 pub(crate) const WM_PREVIEW: u32 = WM_APP + 47; // details preview worker -> pane: picture or icon waiting in PREVIEW_DONE
+pub(crate) const WM_A11Y_DESK_SYNC: u32 = WM_APP + 60; // desktop list accessibility tree changed
+pub(crate) const WM_A11Y_DESK_ACT: u32 = WM_APP + 61; // UIA action on a desktop icon: wp = item, lp = 1 focus / 2 click
 
 /// Typed handle for a `WM_APP` message whose `WPARAM` carries an owned `Box<T>`.
 pub(crate) struct Msg<T> {
@@ -166,6 +168,8 @@ mod tests {
             ("WM_LOOK", WM_LOOK),
             ("WM_PREVIEW", WM_PREVIEW),
             ("WM_ROWS", WM_ROWS),
+            ("WM_A11Y_DESK_SYNC", WM_A11Y_DESK_SYNC),
+            ("WM_A11Y_DESK_ACT", WM_A11Y_DESK_ACT),
         ];
         let mut seen = HashSet::new();
         for &(name, id) in ids {

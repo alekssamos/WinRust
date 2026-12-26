@@ -44,9 +44,7 @@ fn press(state: &Mutex<Toggle>, act: impl FnOnce(&mut Shown) -> (usize, usize), 
 /// opened meanwhile. Anything else on screen means "minimize": after a window was brought back by hand the old list
 /// must not turn the next press into a silent "restore". A window that stays open however often it is minimized (a
 /// background app's helper window) does not count as "something opened": it kept every press from restoring.
-pub fn toggle() {
-    thread::spawn(toggle_report);
-}
+pub fn toggle() { thread::spawn(toggle_report); }
 
 /// Run on this thread and report (windows minimized, windows brought back), or (0, 0) if queued.
 pub fn toggle_report() -> (usize, usize) {
@@ -105,6 +103,7 @@ trait Desk {
     fn restore(&mut self, h: isize);
     fn now(&self) -> Instant { Instant::now() }
     fn wait(&mut self, time: Duration) { thread::sleep(time); }
+    fn focus_desktop(&mut self) {}
 }
 
 /// Post the whole batch before counting the windows that stayed open.
@@ -117,6 +116,7 @@ fn minimize(d: &mut impl Desk, open: Vec<isize>, primary: bool) -> Vec<isize> {
         }
     }
     settle(d, &tried, true);
+    if !tried.is_empty() { d.focus_desktop(); }
     tried
 }
 
@@ -136,9 +136,7 @@ fn settle(d: &mut impl Desk, tried: &[isize], iconic: bool) {
 /// anything; which window has focus does not matter either. Every window is checked again right before it is minimized
 /// or brought back, since it may have closed, been restored by hand, stopped being an app window or moved to another
 /// monitor since it was listed. Only windows this toggle really minimized come back.
-pub fn toggle_primary() {
-    thread::spawn(toggle_primary_report);
-}
+pub fn toggle_primary() { thread::spawn(toggle_primary_report); }
 
 /// Like `toggle_report`, only on the primary monitor.
 pub fn toggle_primary_report() -> (usize, usize) {
@@ -212,6 +210,7 @@ impl Desk for Live {
     fn restore(&mut self, h: isize) {
         unsafe { ShowWindowAsync(h as HWND, SW_RESTORE) };
     }
+    fn focus_desktop(&mut self) { crate::desktop_focus::focus_desktop(); }
 }
 
 /// On the primary monitor now. For a minimized window MonitorFromWindow uses its rectangle from before the minimize,

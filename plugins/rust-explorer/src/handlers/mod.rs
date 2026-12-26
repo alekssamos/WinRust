@@ -77,6 +77,7 @@ pub(super) unsafe fn on_create(h: HWND) -> LRESULT {
             reload_wall();
             // like explorer's desktop: wallpaper apps look for a SHELLDLL_DefView under Progman
             CreateWindowExW(WS_EX_LAYERED, w("SHELLDLL_DefView").as_ptr(), ptr::null(), WS_CHILD, 0, 0, 0, 0, h, 0 as _, inst, ptr::null());
+            a11y::init_desktop(list);
             watch_desktop(h as isize);
             slideshow::start();
             SetTimer(h, 7, 2000, None); // live wallpaper on / off (desk::check_live)

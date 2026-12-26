@@ -2451,6 +2451,8 @@ dependencies = [
 name = "rust-explorer"
 version = "0.1.0"
 dependencies = [
+ "accesskit",
+ "accesskit_windows",
  "embed-resource",
  "sevenz-rust2",
  "windows",

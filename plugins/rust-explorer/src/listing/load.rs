@@ -138,6 +138,7 @@ pub(super) fn load_rows(h: HWND, dir: PathBuf, seen: Option<std::time::SystemTim
     if desk() {
         put(list, LVM_DELETEALLITEMS, 0, 0);
         desk::fill(list, n);
+        unsafe { crate::a11y::sync_desktop(); }
     } else if grouped_icons {
         unsafe { fill_icon_groups(list, same && old_active == list); }
     } else if same {

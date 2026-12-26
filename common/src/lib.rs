@@ -18,6 +18,7 @@ pub mod barmenu;
 pub mod brightness;
 pub mod crash;
 pub mod desktop;
+pub mod desktop_focus;
 #[cfg(feature = "dwrite")]
 pub mod dwrite;
 pub mod eco;

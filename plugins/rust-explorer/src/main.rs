@@ -100,7 +100,7 @@ mod sh;
 
 /// The desktop's own logic: icons stay where the user puts them (positions saved per name), dropping one onto a folder
 /// icon moves it into the folder, and a host window for Wallpaper Engine (it draws behind the icons).
-mod desk;
+mod desk; mod a11y;
 
 fn main() {
     runtime_guard::install();
