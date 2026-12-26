@@ -20,6 +20,11 @@ thread_local! {
     static FHOT: Cell<i32> = const { Cell::new(-1) };
 }
 
+/// Highlight the keyboard-focused hidden icon.
+pub(crate) fn set_fly_hot(n: i32) {
+    FHOT.set(n);
+}
+
 
 mod bright_osd;
 mod fly_wnd;
@@ -35,7 +40,7 @@ use overflow::FlyPress;
 pub(crate) use bright_osd::{brightness_osd_read, poll_brightness_osd};
 pub(crate) use fly_wnd::fly_proc;
 pub(crate) use notice::{pointer_on_tip, repaint_tip};
-pub(crate) use overflow::{choose_shown, fly_over, fly_px, fly_refresh, fly_toggle, tray_foreground_changed};
+pub(crate) use overflow::{choose_shown, fly_cols, fly_over, fly_px, fly_refresh, fly_toggle, tray_foreground_changed};
 #[cfg(test)]
 pub(crate) use overflow::{dedup_tray_entries, fly_dimensions};
 pub(crate) use tip_wnd::tip_proc;

@@ -48,6 +48,18 @@ pub(super) fn match_window_mgmt_hook(table: &i18n::shortcuts::Table, cur: u32, v
     None
 }
 
+/// Win+B / Win+Shift+B: 0 = tray navigation, 1 = taskbar buttons. Explorer keeps its defaults while it runs.
+pub(super) fn match_a11y_nav_hook(table: &i18n::shortcuts::Table, cur: u32, vk: u32, explorer_up: bool) -> Option<usize> {
+    use i18n::shortcuts::Action;
+    for (act, mode) in [(Action::BarButtons, 1usize), (Action::BarTray, 0usize)] {
+        let configured = table[act as usize];
+        if (!explorer_up || configured != act.default()) && configured.matches(cur, vk) {
+            return Some(mode);
+        }
+    }
+    None
+}
+
 pub(super) fn matches_win_q_fallback(table: &i18n::shortcuts::Table, cur: u32, vk: u32) -> bool {
     use i18n::shortcuts::{self as sc, Action};
     vk == 0x51

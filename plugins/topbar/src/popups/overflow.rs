@@ -26,7 +26,7 @@ pub(super) fn fly_hint(empty: bool) -> &'static str {
     }
 }
 
-pub(super) fn fly_cols(count: usize) -> usize {
+pub(crate) fn fly_cols(count: usize) -> usize {
     count.clamp(1, 6)
 }
 
@@ -155,6 +155,7 @@ pub(crate) unsafe fn fly_toggle() {
     if animate {
         winrust_common::frames::next(w, 1);
     }
+    crate::a11y_fly::prepare(w);
     SetForegroundWindow(w); // Escape dismisses the panel while it has focus
 }
 

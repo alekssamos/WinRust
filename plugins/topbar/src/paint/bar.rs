@@ -262,6 +262,7 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
     winrust_common::dwrite::finish_text_frame();
     }
 
+    super::a11y::draw_focus(dc, hwnd);
     if style().glass() {
         liquid::present(hwnd, dc, bits, cr.right, h);
     } else {

@@ -3,7 +3,7 @@
 use super::*;
 use super::desktops::switch_desktop;
 use super::hook::held_mods;
-use super::hook_match::{ShellHook, first_press, match_shell_hook, match_window_mgmt_hook, matches_emoji_hook, matches_win_q_fallback, owns_shell_hook};
+use super::hook_match::{ShellHook, first_press, match_a11y_nav_hook, match_shell_hook, match_window_mgmt_hook, matches_emoji_hook, matches_win_q_fallback, owns_shell_hook};
 use super::synth::{queue_mask, suppress_start};
 
 pub(super) unsafe fn handle_shortcuts(k: &KBDLLHOOKSTRUCT, down0: bool) -> bool {
@@ -201,6 +201,14 @@ pub(super) unsafe fn handle_shortcuts(k: &KBDLLHOOKSTRUCT, down0: bool) -> bool 
             }
             return true;
         }
+    }
+    // Win+B / Win+Shift+B: keyboard navigation of the tray / taskbar buttons (Explorer's while it runs and default)
+    if let Some(mode) = match_a11y_nav_hook(&sc::cached_table(), cur, k.vkCode, EXPLORER_UP.load(Relaxed)) {
+        if down0 && WIN_HELD.swap(k.vkCode, Relaxed) != k.vkCode {
+            eat_win();
+            PostMessageW(BAR.load(Relaxed) as HWND, crate::a11y::WM_NAV, mode, 0);
+        }
+        return true;
     }
     // Win+V: clipboard history is Explorer's; without it, ours (#171)
     // (a shortcut of the user's own is ours also while Explorer runs: Explorer does not know it)

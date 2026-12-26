@@ -119,9 +119,17 @@ pub(crate) unsafe extern "system" fn fly_proc(hwnd: HWND, msg: u32, wp: WPARAM, 
             }
             0
         }
-        WM_KEYDOWN if wp == VK_ESCAPE as usize => {
-            hide_tray_flyout(hwnd);
+        WM_GETOBJECT => crate::a11y_fly::get_object(hwnd, msg, wp, lp),
+        m if m == crate::a11y_fly::WM_A11Y_FLY_ACT || m == crate::a11y_fly::WM_A11Y_FLY_SEL => {
+            crate::a11y_fly::on_message(hwnd, m, wp);
             0
+        }
+        WM_SETFOCUS => { crate::a11y_fly::on_focus(true); 0 }
+        WM_KILLFOCUS => { crate::a11y_fly::on_focus(false); 0 }
+        WM_KEYDOWN => {
+            if crate::a11y_fly::on_keydown(hwnd, wp) { 0 }
+            else if wp == VK_ESCAPE as usize { hide_tray_flyout(hwnd); 0 }
+            else { DefWindowProcW(hwnd, msg, wp, lp) }
         }
         WM_TIMER => {
             let (_, x, y) = TF_ANIM.get();

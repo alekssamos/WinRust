@@ -117,6 +117,8 @@ mod bar_click;
 mod bar_proc;
 mod bar_timer;
 mod bar_input;
+mod a11y;
+mod a11y_fly;
 mod startup;
 mod start_program; // the program Start opens instead of ours
 #[cfg(test)]
