@@ -4,6 +4,7 @@ use super::*;
 thread_local! { pub(crate) static LANG_OPEN: Cell<Option<HWND>> = const { Cell::new(None) }; } // the open language list
 thread_local! { pub(crate) static LANG_PARENT: Cell<Option<HWND>> = const { Cell::new(None) }; } // the window it belongs to
 thread_local! { pub(crate) static LANG_HOVER: Cell<usize> = const { Cell::new(usize::MAX) }; }
+thread_local! { pub(crate) static LANG_SEL: Cell<usize> = const { Cell::new(0) }; }
 thread_local! { pub(crate) static LANG_ANIM: Cell<Option<(std::time::Instant, i32, i32)>> = const { Cell::new(None) }; } // opened at, final x, y
 pub(crate) const LANG_ANIM_MS: f32 = 160.0;
 pub(crate) const WM_LANG_DONE: u32 = WM_APP + 9; // a language was picked in the list: say that a restart is needed
@@ -45,7 +46,7 @@ pub(crate) unsafe fn paint_lang_list(h: HWND) {
     let font = CreateFontW(-(13.0 * s) as i32, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, wide(winrust_common::style::sans_face()).as_ptr());
     for (i, l) in LANGS.iter().enumerate() {
         let r = RECT { left: (4.0 * s) as i32, top: pad + ih * i as i32, right: rc.right - (4.0 * s) as i32, bottom: pad + ih * (i as i32 + 1) };
-        if i == hover {
+        if i == hover || i == LANG_SEL.get() {
             let b = CreateSolidBrush(lerp(PANEL, TEXT, 0.1));
             FillRect(dc, &r, b);
             DeleteObject(b);
@@ -93,23 +94,43 @@ pub(crate) unsafe extern "system" fn lang_list_proc(h: HWND, msg: u32, wp: WPARA
             InvalidateRect(h, null(), 0);
             0
         }
+        WM_GETOBJECT => {
+            if let Some(r) = uia_lang::handle_get_object(wp, lp) { return r; }
+            DefWindowProcW(h, msg, wp, lp)
+        }
         WM_LBUTTONUP => {
             let s = lang_scale();
             let y = (lp >> 16) as i16 as i32;
-            if let Some(i) = lang_item_at(y, s) {
-                let written = i18n::set_lang(LANGS[i]);
-                // the installer repaints itself; the other programs read lang.txt when they start
-                if let Some(parent) = LANG_PARENT.get() {
-                    PostMessageW(parent, WM_LANG_DONE, written as usize, 0);
-                }
+            if let Some(i) = lang_item_at(y, s) { pick_lang(h, i); }
+            0
+        }
+        WM_KEYDOWN => {
+            let key = wp as u16;
+            let cur = LANG_SEL.get();
+            match key {
+                VK_UP => LANG_SEL.set((cur + LANGS.len() - 1) % LANGS.len()),
+                VK_DOWN => LANG_SEL.set((cur + 1) % LANGS.len()),
+                VK_HOME => LANG_SEL.set(0),
+                VK_END => LANG_SEL.set(LANGS.len() - 1),
+                VK_RETURN | VK_SPACE => { pick_lang(h, cur); return 0; }
+                VK_ESCAPE => { DestroyWindow(h); return 0; }
+                _ => return 0,
             }
-            DestroyWindow(h);
+            uia_lang::sync();
+            InvalidateRect(h, null(), 0);
             0
         }
-        WM_KEYDOWN if wp as u16 == VK_ESCAPE => {
-            DestroyWindow(h);
+        m if m == uia_lang::WM_A11Y_LANG_ACT => {
+            pick_lang(h, wp.min(LANGS.len() - 1));
             0
         }
+        m if m == uia_lang::WM_A11Y_LANG_SEL => {
+            LANG_SEL.set(wp.min(LANGS.len() - 1));
+            uia_lang::sync();
+            InvalidateRect(h, null(), 0);
+            0
+        }
+        WM_SETFOCUS => { uia_lang::focus_changed(true); 0 }
         WM_KILLFOCUS => {
             DestroyWindow(h);
             0
@@ -129,6 +150,7 @@ pub(crate) unsafe extern "system" fn lang_list_proc(h: HWND, msg: u32, wp: WPARA
             0
         }
         WM_DESTROY => {
+            uia_lang::clear();
             LANG_OPEN.set(None);
             LANG_ANIM.set(None);
             if let Some(p) = LANG_PARENT.get() {
@@ -141,6 +163,15 @@ pub(crate) unsafe extern "system" fn lang_list_proc(h: HWND, msg: u32, wp: WPARA
 }
 
 /// Opens the language list above its box in the footer.
+unsafe fn pick_lang(h: HWND, i: usize) {
+    let written = i18n::set_lang(LANGS[i]);
+    // the installer repaints itself; the other programs read lang.txt when they start
+    if let Some(parent) = LANG_PARENT.get() {
+        PostMessageW(parent, WM_LANG_DONE, written as usize, 0);
+    }
+    DestroyWindow(h);
+}
+
 pub(crate) unsafe fn open_lang_list(hwnd: HWND) {
     if LANG_OPEN.get().is_some() {
         return;
@@ -155,10 +186,13 @@ pub(crate) unsafe fn open_lang_list(hwnd: HWND) {
     let h = ((LANG_ITEM_H * LANGS.len() as f32 + 8.0) * s) as i32;
     let mut pt = POINT { x: (b[0] * ws) as i32, y: (b[1] * ws) as i32 - 2 - h };
     ClientToScreen(hwnd, &mut pt);
-    let list = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED, cls.as_ptr(), null(), WS_POPUP, pt.x, pt.y, w, h, null_mut(), null_mut(), hi, null());
+    let title = wide(t!("Язык", "Language", ja: "言語", pt: "Idioma", zh: "语言", es: "Idioma", de: "Sprache", fr: "Langue", tr: "Dil", tw: "語言", uk: "Мова"));
+    let list = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED, cls.as_ptr(), title.as_ptr(), WS_POPUP, pt.x, pt.y, w, h, null_mut(), null_mut(), hi, null());
     LANG_HOVER.set(usize::MAX);
+    LANG_SEL.set(LANGS.iter().position(|l| *l == i18n::lang()).unwrap_or(0));
     LANG_PARENT.set(Some(hwnd));
     LANG_OPEN.set(Some(list));
+    uia_lang::init(list);
     SetLayeredWindowAttributes(list, 0, 0, LWA_ALPHA);
     LANG_ANIM.set(Some((std::time::Instant::now(), pt.x, pt.y)));
     SetTimer(list, 1, 10, None);

@@ -1,6 +1,5 @@
 //! Hit testing, clicks and the window procedure.
 use super::*;
-use windows_sys::Win32::System::Threading::GetCurrentThreadId;
 
 /// Clickable thing under the cursor (ID_*). While a panel is up only its buttons count; while a job runs nothing does.
 pub(crate) unsafe fn hit(hwnd: HWND, lp: isize) -> Option<usize> {
@@ -254,44 +253,22 @@ pub(crate) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: 
                 uia::sync();
             }
         }
-        WM_GETOBJECT => {
-            a11y::log(&format!("WM_GETOBJECT wParam={wp:#x} lParam={lp:#x} hwnd={:#x} thread={}", hwnd as usize, GetCurrentThreadId()));
-            let r = uia::handle_get_object(wp, lp);
-            a11y::log(&format!("  UIA handled={}", r.is_some()));
-            if let Some(r) = r { return r; }
-            return DefWindowProcW(hwnd, msg, wp, lp);
-        }
-        m if m == uia::WM_A11Y_ACT => {
-            a11y::log(&format!("WM_A11Y_ACT id={wp}"));
-            click(hwnd, wp);
-            uia::sync();
-            InvalidateRect(hwnd, null(), 0);
-        }
-        m if m == uia::WM_A11Y_FOCUS => {
-            a11y::log(&format!("WM_A11Y_FOCUS id={wp}"));
-            a11y::FOCUS.set(Some(wp));
-            SetForegroundWindow(hwnd);
-            uia::sync();
-            InvalidateRect(hwnd, null(), 0);
+        WM_GETOBJECT => return a11y::get_object(hwnd, msg, wp, lp),
+        m if m == uia::WM_A11Y_ACT || m == uia::WM_A11Y_FOCUS => {
+            uia::on_message(hwnd, m, wp);
         }
         WM_KEYDOWN => {
-            let vk = wp as u16;
-            a11y::log(&format!("WM_KEYDOWN vk={vk:#x} wParam={wp:#x} lParam={lp:#x} thread={}", GetCurrentThreadId()));
-            if a11y::key(hwnd, vk) {
-                uia::sync();
+            if a11y::on_keydown(hwnd, wp, lp) {
                 InvalidateRect(hwnd, null(), 0);
             }
         }
-        WM_SETFOCUS | WM_KILLFOCUS => {
-            a11y::log(&format!("WM_FOCUS msg={msg:#x} thread={}", GetCurrentThreadId()));
-            uia::focus_changed(msg == WM_SETFOCUS);
-        }
+        WM_SETFOCUS | WM_KILLFOCUS => a11y::on_focus(msg),
         WM_LBUTTONDOWN => {
             a11y::log(&format!("WM_LBUTTONDOWN lp={lp:#x}"));
             return DefWindowProcW(hwnd, msg, wp, lp);
         }
-        WM_LANG_DONE => lang_changed(hwnd, wp != 0),
-        WM_DONE => finished(hwnd),
+        WM_LANG_DONE => { lang_changed(hwnd, wp != 0); uia::sync(); }
+        WM_DONE => { finished(hwnd); uia::sync(); }
         WM_TIMER if wp == 1 => {
             InvalidateRect(hwnd, null(), 0); // the progress page's animation
         }

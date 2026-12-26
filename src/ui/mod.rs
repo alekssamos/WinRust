@@ -1,5 +1,6 @@
 pub(crate) mod a11y;
 pub(crate) mod uia;
+pub(crate) mod uia_lang;
 mod actions;
 mod art;
 mod boxes;
