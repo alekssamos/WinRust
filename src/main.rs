@@ -292,8 +292,8 @@ fn main() {
         let mut r = RECT { left: 0, top: 0, right: (WIN_W * s) as i32, bottom: (WIN_H * s) as i32 };
         AdjustWindowRect(&mut r, style, 0);
         let title = wide("WinRust [a11y-v2]");
-        let hwnd = CreateWindowExW(0, cls.as_ptr(), title.as_ptr(), style | WS_VISIBLE, CW_USEDEFAULT, CW_USEDEFAULT, r.right - r.left, r.bottom - r.top, null_mut(), null_mut(), hi, null());
-        winrust_common::icons::apply(hwnd, 1); a11y::log(&format!("START pid={} exe={:?} hwnd={:#x}", std::process::id(), env::current_exe().ok(), hwnd as usize));
+        let hwnd = CreateWindowExW(0, cls.as_ptr(), title.as_ptr(), style, CW_USEDEFAULT, CW_USEDEFAULT, r.right - r.left, r.bottom - r.top, null_mut(), null_mut(), hi, null());
+        winrust_common::icons::apply(hwnd, 1); a11y::log(&format!("START pid={} exe={:?} hwnd={:#x}", std::process::id(), env::current_exe().ok(), hwnd as usize)); uia::init(hwnd);
         let h = hwnd as isize;
         thread::spawn(move || {
             if update::look_for_update().is_some() {
@@ -301,7 +301,7 @@ fn main() {
             }
         });
         DwmSetWindowAttribute(hwnd, 20, &1i32 as *const i32 as *const _, 4); // dark title bar
-        DwmSetWindowAttribute(hwnd, 35, &ui::HEAD as *const u32 as *const _, 4); // caption colour = the header's (Win11; ignored on Win10)
+        DwmSetWindowAttribute(hwnd, 35, &ui::HEAD as *const u32 as *const _, 4); ShowWindow(hwnd, SW_SHOW); // caption colour = the header's (Win11; ignored on Win10)
         let mut m: MSG = zeroed();
         while winrust_common::msg::next(&mut m) {
             TranslateMessage(&m);

@@ -1,4 +1,5 @@
 pub(crate) mod a11y;
+pub(crate) mod uia;
 mod actions;
 mod art;
 mod boxes;

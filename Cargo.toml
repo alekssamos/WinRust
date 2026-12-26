@@ -57,6 +57,8 @@ name = "explorer-folder-backups"
 path = "src/install/explorer/folder_backup.rs"
 
 [dependencies]
+accesskit = "0.25.2"
+accesskit_windows = "0.35.3"
 winrust-common = { path = "common" }
 ed25519-dalek = "3.0.0" # signed update manifests (src/update)
 sha2 = "0.10.8"

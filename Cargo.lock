@@ -2160,6 +2160,8 @@ checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 name = "plugin-launcher"
 version = "0.8.9"
 dependencies = [
+ "accesskit",
+ "accesskit_windows",
  "ed25519-dalek",
  "embed-resource",
  "sha2 0.10.9",

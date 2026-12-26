@@ -251,21 +251,40 @@ pub(crate) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: 
         WM_LBUTTONUP => {
             if let Some(i) = hit(hwnd, lp) {
                 click(hwnd, i);
+                uia::sync();
             }
         }
         WM_GETOBJECT => {
             a11y::log(&format!("WM_GETOBJECT wParam={wp:#x} lParam={lp:#x} hwnd={:#x} thread={}", hwnd as usize, GetCurrentThreadId()));
+            let r = uia::handle_get_object(wp, lp);
+            a11y::log(&format!("  UIA handled={}", r.is_some()));
+            if let Some(r) = r { return r; }
             return DefWindowProcW(hwnd, msg, wp, lp);
+        }
+        m if m == uia::WM_A11Y_ACT => {
+            a11y::log(&format!("WM_A11Y_ACT id={wp}"));
+            click(hwnd, wp);
+            uia::sync();
+            InvalidateRect(hwnd, null(), 0);
+        }
+        m if m == uia::WM_A11Y_FOCUS => {
+            a11y::log(&format!("WM_A11Y_FOCUS id={wp}"));
+            a11y::FOCUS.set(Some(wp));
+            SetForegroundWindow(hwnd);
+            uia::sync();
+            InvalidateRect(hwnd, null(), 0);
         }
         WM_KEYDOWN => {
             let vk = wp as u16;
             a11y::log(&format!("WM_KEYDOWN vk={vk:#x} wParam={wp:#x} lParam={lp:#x} thread={}", GetCurrentThreadId()));
             if a11y::key(hwnd, vk) {
+                uia::sync();
                 InvalidateRect(hwnd, null(), 0);
             }
         }
         WM_SETFOCUS | WM_KILLFOCUS => {
             a11y::log(&format!("WM_FOCUS msg={msg:#x} thread={}", GetCurrentThreadId()));
+            uia::focus_changed(msg == WM_SETFOCUS);
         }
         WM_LBUTTONDOWN => {
             a11y::log(&format!("WM_LBUTTONDOWN lp={lp:#x}"));
