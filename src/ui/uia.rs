@@ -122,7 +122,7 @@ fn item_node(id: usize, w: f32, nodes: &mut Vec<(NodeId, Node)>) -> Option<NodeI
         Role::Button
     };
     let mut n = Node::new(role);
-    n.set_label(&name(id));
+    n.set_label(name(id));
     n.set_bounds(rect_node(b));
     n.add_action(Action::Focus);
     let mut disabled = false;
@@ -138,7 +138,7 @@ fn item_node(id: usize, w: f32, nodes: &mut Vec<(NodeId, Node)>) -> Option<NodeI
             (on, state_text(i))
         };
         n.set_toggled(if on { Toggled::True } else { Toggled::False });
-        if !desc.is_empty() { n.set_description(&desc); }
+        if !desc.is_empty() { n.set_description(desc); }
     }
     if id == ID_MAIN && desk::primary().1 == 3 { disabled = true; }
     if disabled {
