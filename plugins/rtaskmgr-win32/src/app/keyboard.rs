@@ -165,7 +165,7 @@ impl App {
         ui.rows = rows;
     }
 
-    pub(super) fn toggle_expand(&self, key: &str) {
+    pub(crate) fn toggle_expand(&self, key: &str) {
         {
             let mut ui = self.ui.borrow_mut();
             if !ui.expanded.remove(key) {

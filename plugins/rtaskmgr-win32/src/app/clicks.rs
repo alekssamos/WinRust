@@ -181,7 +181,7 @@ impl App {
     }
 
 
-    pub(super) fn on_button(&self, hwnd: HWND, b: Btn) {
+    pub(crate) fn on_button(&self, hwnd: HWND, b: Btn) {
         match b {
             Btn::RunTask => self.do_act(Act::RunTask),
             Btn::EndTask => self.do_act(Act::EndTask),

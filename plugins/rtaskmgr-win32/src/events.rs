@@ -20,6 +20,10 @@ fn xy(l: isize) -> (i32, i32) {
 pub(crate) fn run_loop(app: Rc<App>, show: bool) {
     // global hotkey (default Ctrl+Alt+T), changeable in rust-shortcuts
     let hwnd = app.win.handle.hwnd().unwrap();
+    unsafe {
+        crate::a11y::init(hwnd, &app);
+        crate::a11y_edit::init(hwnd, app.search.handle.hwnd().unwrap(), app.run_input.handle.hwnd().unwrap());
+    }
     sync_hotkey(hwnd);
     winrust_common::shortcuts::allow_broadcast(hwnd as _); // this window may be elevated
 
@@ -35,9 +39,11 @@ pub(crate) fn run_loop(app: Rc<App>, show: bool) {
     let minimized = std::cell::Cell::new(false);
     let a = app.clone();
     let _raw = nwg::bind_raw_event_handler(&app.win.handle, 0x10000, move |hwnd, msg, w, l| -> Option<isize> {
+        if let Some(r) = unsafe { crate::a11y::message(&a, hwnd, msg, w, l) } { return Some(r); }
         match msg {
             WM_PAINT => {
                 a.paint(hwnd);
+                unsafe { crate::a11y::sync() };
                 Some(0)
             }
             WM_SETTINGCHANGE | WM_THEMECHANGED => {
@@ -202,7 +208,14 @@ pub(crate) fn run_loop(app: Rc<App>, show: bool) {
                 }
             }
             E::OnTimerTick => a.on_timer(),
-            E::OnTextInput if handle == a.search.handle => a.on_search_changed(),
+            E::OnTextInput if handle == a.search.handle => {
+                a.on_search_changed();
+                unsafe { crate::a11y::sync(); crate::a11y_edit::sync(crate::a11y_edit::EditKind::Search); }
+            }
+            E::OnTextInput if handle == a.run_input.handle => unsafe {
+                crate::a11y::sync();
+                crate::a11y_edit::sync(crate::a11y_edit::EditKind::Run);
+            },
             E::OnMousePress(nwg::MousePressEvent::MousePressLeftUp) if handle == a.tray.handle => a.show_window(),
             E::OnContextMenu if handle == a.tray.handle => {
                 let (x, y) = nwg::GlobalCursor::position();
@@ -218,7 +231,8 @@ pub(crate) fn run_loop(app: Rc<App>, show: bool) {
     });
     // Enter — запустить, Esc — закрыть: клавиши приходят в поле ввода, до окна они не доходят
     let a = app.clone();
-    let _run_keys = nwg::bind_raw_event_handler(&app.run_input.handle, 0x10001, move |_hwnd, msg, w, _l| -> Option<isize> {
+    let _run_keys = nwg::bind_raw_event_handler(&app.run_input.handle, 0x10001, move |_hwnd, msg, w, l| -> Option<isize> {
+        if let Some(r) = unsafe { crate::a11y_edit::message(crate::a11y_edit::EditKind::Run, msg, w, l) } { return Some(r); }
         match (msg, w) {
             (WM_GETDLGCODE, _) => Some(EDIT_KEYS), // or the message loop keeps Enter and Esc
             (WM_CHAR, 9 | 13 | 27) => Some(0),     // the box beeps at them
@@ -235,7 +249,8 @@ pub(crate) fn run_loop(app: Rc<App>, show: bool) {
     })
     .unwrap();
     let a = app.clone();
-    let _search_keys = nwg::bind_raw_event_handler(&app.search.handle, 0x10002, move |_, msg, w, _| -> Option<isize> {
+    let _search_keys = nwg::bind_raw_event_handler(&app.search.handle, 0x10002, move |_, msg, w, l| -> Option<isize> {
+        if let Some(r) = unsafe { crate::a11y_edit::message(crate::a11y_edit::EditKind::Search, msg, w, l) } { return Some(r); }
         match (msg, w) {
             (WM_GETDLGCODE, _) => Some(EDIT_KEYS),
             (WM_CHAR, 9 | 13 | 27) => Some(0),

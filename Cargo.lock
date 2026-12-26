@@ -2436,6 +2436,8 @@ dependencies = [
 name = "rtaskmgr-win32"
 version = "0.1.0"
 dependencies = [
+ "accesskit",
+ "accesskit_windows",
  "embed-resource",
  "native-windows-gui",
  "sysinfo",

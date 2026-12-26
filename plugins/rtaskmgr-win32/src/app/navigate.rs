@@ -38,7 +38,7 @@ pub(super) fn next_page(p: Page, back: bool) -> Page {
 
 impl App {
     /// Selects row `t` and scrolls it into view.
-    pub(super) fn select_row(&self, t: usize) {
+    pub(crate) fn select_row(&self, t: usize) {
         let mut ui = self.ui.borrow_mut();
         let Some(key) = ui.rows.get(t).map(|r| r.key.clone()) else { return };
         ui.sel = Some(key);

@@ -33,7 +33,7 @@ impl App {
     }
 
     /// «Обзор…»: обычный диалог открытия файла, путь подставляется в поле ввода.
-    pub(super) fn browse_file(&self) {
+    pub(crate) fn browse_file(&self) {
         let Some(path) = self.win.handle.hwnd().and_then(|h| sys::pick_file(h, &self.run_input.text())) else { return };
         // путь с пробелами — в кавычках, как это делает «Выполнить»
         let text = if path.contains(' ') { format!("\"{path}\"") } else { path };

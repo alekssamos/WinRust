@@ -1,6 +1,11 @@
 #![windows_subsystem = "windows"]
 #[macro_use]
 extern crate winrust_common;
+mod a11y;
+mod a11y_act;
+mod a11y_edit;
+mod a11y_pages;
+mod a11y_tree;
 mod app;
 mod boost;
 mod data;

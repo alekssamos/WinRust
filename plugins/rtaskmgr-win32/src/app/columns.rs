@@ -73,6 +73,11 @@ impl App {
     }
 
     /// A click on the shown header number `at`: sorts by it, a second click turns the order around.
+    pub(crate) fn sort_header(&self, at: usize) {
+        let page = self.ui.borrow().page;
+        self.sort_click(page, at);
+    }
+
     fn sort_click(&self, page: Page, at: usize) {
         let by = {
             let ui = self.ui.borrow();
