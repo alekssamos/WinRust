@@ -41,7 +41,10 @@ pub(super) fn match_window_mgmt_hook(table: &i18n::shortcuts::Table, cur: u32, v
         (Action::BarMinimizeOthers, WIN_MIN, 2, 0),
     ] {
         let configured = table[act as usize];
-        if (!explorer_up || configured != act.default()) && configured.matches(cur, vk) {
+        // The bar replaces the taskbar, so Win+M and friends belong to it even while Explorer runs: Explorer's own
+        // hidden taskbar no longer keeps a reliable restore list for Win+Shift+M.
+        let own = matches!(act, Action::BarMinimizeAll | Action::BarRestoreAll | Action::BarMinimizeOthers);
+        if (own || !explorer_up || configured != act.default()) && configured.matches(cur, vk) {
             return Some((msg, wp, lp));
         }
     }

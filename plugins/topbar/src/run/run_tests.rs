@@ -190,10 +190,11 @@ fn window_mgmt_hotkeys_follow_config_and_explorer_state() {
         (Action::BarRestoreAll, MOD_WIN | MOD_SHIFT, 0x4D, (WIN_MIN, 1, 0)),
         (Action::BarMinimizeOthers, MOD_WIN, VK_HOME as u32, (WIN_MIN, 2, 0)),
     ];
-    // All 9 defaults fire when Explorer is down and defer when Explorer is up
+    // All 9 defaults fire when Explorer is down; with Explorer up only the window-management keys stay with the bar
     for (act, mods, vk, expected) in cases {
         assert_eq!(match_window_mgmt_hook(&t, mods, vk, false), Some(expected), "{}", act.id());
-        assert_eq!(match_window_mgmt_hook(&t, mods, vk, true), None, "{}", act.id());
+        let own_min = matches!(act, Action::BarMinimizeAll | Action::BarRestoreAll | Action::BarMinimizeOthers);
+        assert_eq!(match_window_mgmt_hook(&t, mods, vk, true), own_min.then_some(expected), "{}", act.id());
     }
     // Ctrl+Win+Left/Right never match (preserved for Windows virtual desktops)
     assert_eq!(match_window_mgmt_hook(&t, MOD_WIN | MOD_CONTROL, VK_LEFT as u32, false), None);
