@@ -1,6 +1,8 @@
 use crate::*;
 
 pub(crate) unsafe extern "system" fn wndproc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    if m == WM_SETFOCUS || m == WM_KILLFOCUS { a11y::on_focus(m == WM_SETFOCUS); }
+    if let Some(r) = a11y::message(h, m, wp, lp) { return r; }
     if m == winrust_common::style::msg() {
         winrust_common::style::reload();
         SetWindowTextW(h, wide(launcher_title()).as_ptr());

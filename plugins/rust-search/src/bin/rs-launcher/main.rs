@@ -67,6 +67,8 @@ use windows_sys::Win32::{
 
 use winrust_common::content;
 use winrust_common::style::{pal, style, ui_face};
+mod a11y;
+mod a11y_tree;
 mod format;
 mod hotkeys;
 mod ime;
@@ -175,6 +177,7 @@ fn main() {
             MessageBoxW(null_mut(), msg.as_ptr(), wide(launcher_title()).as_ptr(), MB_ICONERROR);
             return;
         }
+        a11y::init(main);
 
         winrust_common::shortcuts::allow_broadcast(main as _);
         SetTimer(main, T_SHORTCUTS, 30_000, None);

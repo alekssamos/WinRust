@@ -208,6 +208,7 @@ pub(crate) unsafe fn begin_rename(h: HWND, p: &str) {
         s.reset_edit(true);
         s.caret = true;
     });
+    a11y::sync();
     InvalidateRect(h, null(), 0);
 }
 
@@ -225,6 +226,7 @@ pub(crate) unsafe fn end_rename(h: HWND, renamed_to: Option<String>) {
     if st(|s| s.stale) {
         refresh(h); // the rename stopped the query of the typed text
     }
+    a11y::sync();
     InvalidateRect(h, null(), 0);
 }
 

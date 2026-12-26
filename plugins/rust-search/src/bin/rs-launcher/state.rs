@@ -205,6 +205,7 @@ pub(crate) unsafe fn start_anim(h: HWND) {
     } else {
         step(h); // no easing: the new target applies right now, in this call
     }
+    a11y::sync();
 }
 
 /// Whether a card that lost the activation closes: it must still be open (a target alpha above zero) and the

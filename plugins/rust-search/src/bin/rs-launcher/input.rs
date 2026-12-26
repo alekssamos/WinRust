@@ -16,6 +16,7 @@ pub(crate) fn move_sel(delta: isize) {
             s.top = s.sel;
         }
     });
+    unsafe { a11y::sync(); }
 }
 
 pub(crate) fn row_at(y: i32) -> Option<usize> {
@@ -77,6 +78,7 @@ pub(crate) unsafe fn text_changed(h: HWND) {
         SetTimer(h, T_DEBOUNCE, 70, None); // wait for a pause in typing before asking
     }
     ime_follow(h); // the caret moved with the text: keep the candidate list under it
+    a11y::sync();
     InvalidateRect(h, null(), 0);
 }
 
