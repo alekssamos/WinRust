@@ -171,12 +171,11 @@ pub(crate) unsafe fn on_keydown(hwnd: HWND, wp: WPARAM) -> bool {
             activate(hwnd, f);
             return true;
         }
-        VK_TAB | VK_RIGHT | VK_DOWN | VK_LEFT | VK_UP | VK_HOME | VK_END => {}
+        VK_TAB => return true, // arrows walk the hidden icons; Tab does not
+        VK_RIGHT | VK_DOWN | VK_LEFT | VK_UP | VK_HOME | VK_END => {}
         _ => return false,
     }
-    let shift = GetKeyState(VK_SHIFT as i32) < 0;
     let next = match vk {
-        VK_TAB => if shift { (f - 1).rem_euclid(len as i32) } else { (f + 1) % len as i32 },
         VK_LEFT | VK_UP => (f - 1).rem_euclid(len as i32),
         VK_RIGHT | VK_DOWN => (f + 1) % len as i32,
         VK_HOME => 0,

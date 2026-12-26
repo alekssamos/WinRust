@@ -1,6 +1,7 @@
-//! Topbar accessibility: UIA tree of the bar items, keyboard focus ring and Win+B/Win+Shift+B navigation.
+//! Topbar accessibility: UIA tree of the bar items, keyboard focus ring and Win+B/Win+Shift+B/desktop Tab navigation.
 use super::*;
-use accesskit::{Action, ActionHandler, ActionRequest, ActivationHandler, Node, NodeId, Rect, Role, TreeId, TreeInfo, TreeUpdate};
+use crate::a11y_tree::{build_tree, item_id, items_for, scan};
+use accesskit::{Action, ActionHandler, ActionRequest, ActivationHandler, TreeUpdate};
 use accesskit_windows::Adapter;
 use std::cell::RefCell;
 use std::io::Write as _;
@@ -8,15 +9,15 @@ use std::io::Write as _;
 pub(crate) const WM_A11Y_ACT: u32 = WM_APP + 201;
 pub(crate) const WM_A11Y_FOCUS: u32 = WM_APP + 202;
 pub(crate) const WM_NAV: u32 = WM_APP + 203;
-const ROOT: NodeId = NodeId(1);
-
-fn node_id(id: i32) -> NodeId { NodeId((id as i64 + 100_000) as u64) }
-fn item_id(n: NodeId) -> Option<i32> { (n.0 >= 2).then(|| (n.0 as i64 - 100_000) as i32) }
 
 thread_local! {
     static ADAPTER: RefCell<Option<Adapter>> = const { RefCell::new(None) };
     static WINDOW: Cell<isize> = const { Cell::new(0) };
-    static NAV: Cell<Option<(u8, i32, isize)>> = const { Cell::new(None) }; // (mode: 0 tray, 1 buttons; focused id; previous foreground)
+    static NAV: Cell<Option<(u8, i32, isize)>> = const { Cell::new(None) }; // (mode: 0 tray, 1 buttons, 2 desktop ring; focused id; previous foreground)
+}
+
+pub(crate) fn focused_id() -> Option<i32> {
+    NAV.with(|n| n.get().map(|(_, id, _)| id))
 }
 
 pub(crate) fn log(msg: &str) {
@@ -42,7 +43,7 @@ impl ActionHandler for Actions {
 
 struct Activation;
 impl ActivationHandler for Activation {
-    fn request_initial_tree(&mut self) -> Option<TreeUpdate> { Some(build_tree()) }
+    fn request_initial_tree(&mut self) -> Option<TreeUpdate> { Some(unsafe { build_tree(WINDOW.get() as HWND) }) }
 }
 
 pub(crate) unsafe fn init(hwnd: HWND) {
@@ -64,7 +65,8 @@ pub(crate) unsafe fn handle_get_object(wp: WPARAM, lp: LPARAM) -> Option<LRESULT
 pub(crate) unsafe fn sync() {
     let events = ADAPTER.with(|a| {
         let mut b = match a.try_borrow_mut() { Ok(b) => b, Err(_) => return None };
-        b.as_mut()?.update_if_active(build_tree)
+        let hwnd = WINDOW.get() as HWND;
+        b.as_mut()?.update_if_active(|| build_tree(hwnd))
     });
     if let Some(e) = events { e.raise(); }
 }
@@ -86,77 +88,6 @@ pub(crate) unsafe fn get_object(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
     }
 }
 
-fn scan(hwnd: HWND) -> Vec<(i32, RECT)> {
-    let mut rc: RECT = unsafe { zeroed() };
-    unsafe { GetClientRect(hwnd, &mut rc); }
-    let horizontal = !vert();
-    let len = if horizontal { rc.right } else { rc.bottom };
-    let mid = if horizontal { rc.bottom / 2 } else { rc.right / 2 };
-    let mut out: Vec<(i32, RECT)> = Vec::new();
-    let mut i = 0;
-    while i < len {
-        let id = unsafe { if horizontal { hit(hwnd, i, mid) } else { hit(hwnd, mid, i) } };
-        let start = i;
-        i += 1;
-        while i < len && unsafe { if horizontal { hit(hwnd, i, mid) } else { hit(hwnd, mid, i) } } == id {
-            i += 1;
-        }
-        if id != NONE {
-            let r = if horizontal { RECT { left: start, top: 0, right: i, bottom: rc.bottom } } else { RECT { left: 0, top: start, right: rc.right, bottom: i } };
-            out.push((id, r));
-        }
-    }
-    out
-}
-
-fn in_tray(id: i32) -> bool {
-    id == TAPP || (id > TAPP && id < TAPP + 100) || matches!(id, LANG | WIFI_I | VOL_I | BAT_I | DEV_I | CLOCK | SHOWDESK | BELL)
-}
-
-fn in_buttons(id: i32) -> bool {
-    id >= 0 || matches!(id, SEARCH | TASKVIEW | TRASH | TOOLS | GEAR)
-}
-
-fn items_for(mode: u8, segs: &[(i32, RECT)]) -> Vec<i32> {
-    segs.iter().filter_map(|(id, _)| (if mode == 0 { in_tray(*id) } else { in_buttons(*id) }).then_some(*id)).collect()
-}
-
-fn label_for(id: i32) -> String {
-    let s = unsafe { super::popups::tip_text(id) };
-    if s.trim().is_empty() {
-        t!("Элемент панели", "Bar item", ja: "バーの項目", pt: "Item da barra", zh: "任务栏项目", cs: "Položka panelu", es: "Elemento de la barra", de: "Leistenelement", fr: "Élément de la barre", tr: "Çubuk öğesi", tw: "工作列項目", ko: "작업 표시줄 항목", uk: "Елемент панелі").into()
-    } else {
-        s.lines().next().unwrap_or("").trim().to_string()
-    }
-}
-
-fn build_tree() -> TreeUpdate {
-    let hwnd = WINDOW.get() as HWND;
-    let mut rc: RECT = unsafe { zeroed() };
-    unsafe { GetClientRect(hwnd, &mut rc); }
-    let segs = scan(hwnd);
-    let focus = NAV.with(|n| n.get().map(|(_, id, _)| id));
-    let mut nodes = Vec::new();
-    let mut children = Vec::new();
-    for (id, r) in &segs {
-        let mut n = Node::new(Role::Button);
-        n.set_label(label_for(*id));
-        n.set_bounds(Rect::new(r.left as f64, r.top as f64, r.right as f64, r.bottom as f64));
-        n.add_action(Action::Click);
-        n.add_action(Action::Focus);
-        let nid = node_id(*id);
-        nodes.push((nid, n));
-        children.push(nid);
-    }
-    let mut root = Node::new(Role::Window);
-    root.set_label(t!("Панель задач WinRust", "WinRust taskbar", ja: "WinRust タスクバー", pt: "Barra de tarefas WinRust", zh: "WinRust 任务栏", cs: "Hlavní panel WinRust", es: "Barra de tareas de WinRust", de: "WinRust-Taskleiste", fr: "Barre des tâches WinRust", tr: "WinRust görev çubuğu", tw: "WinRust 工作列", ko: "WinRust 작업 표시줄", uk: "Панель завдань WinRust"));
-    root.set_bounds(Rect::new(0.0, 0.0, rc.right as f64, rc.bottom as f64));
-    root.set_children(children);
-    nodes.push((ROOT, root));
-    let focus_id = focus.filter(|id| segs.iter().any(|(i, _)| i == id)).map(node_id).unwrap_or(ROOT);
-    TreeUpdate { nodes, tree: Some(TreeInfo::new(ROOT)), tree_id: TreeId::ROOT, focus: focus_id }
-}
-
 fn set_noactivate(hwnd: HWND, on: bool) {
     unsafe {
         let ex = GetWindowLongW(hwnd, GWL_EXSTYLE);
@@ -171,10 +102,10 @@ unsafe fn enter(hwnd: HWND, mode: u8, want: Option<i32>) {
     let items = items_for(mode, &segs);
     let Some(&first) = items.first() else { return };
     let id = want.filter(|w| items.contains(w)).unwrap_or(first);
-    let prev = GetForegroundWindow();
+    let prev = NAV.with(|n| n.get().map(|(_, _, p)| p)).unwrap_or_else(|| GetForegroundWindow() as isize);
     set_noactivate(hwnd, false);
-    NAV.set(Some((mode, id, prev as isize)));
-    log(&format!("NAV enter mode={mode} id={id} name={:?}", label_for(id)));
+    NAV.set(Some((mode, id, prev)));
+    log(&format!("NAV enter mode={mode} id={id} name={:?}", crate::a11y_tree::label(id)));
     winrust_common::fg::force(hwnd);
     sync();
     InvalidateRect(hwnd, null(), 0);
@@ -200,15 +131,26 @@ pub(crate) unsafe fn on_message(hwnd: HWND, msg: u32, wp: WPARAM) -> bool {
         true
     } else if msg == WM_A11Y_FOCUS {
         let id = wp as i32;
-        let mode = if in_tray(id) { 0 } else { 1 };
+        let mode = if in_tray_id(id) { 0 } else { 1 };
         enter(hwnd, mode, Some(id));
         true
     } else if msg == WM_NAV {
-        enter(hwnd, if wp == 0 { 0 } else { 1 }, None);
+        let mode = if wp <= 1 { wp as u8 } else { 2 };
+        let want = if mode == 2 && wp == 3 {
+            let segs = scan(hwnd);
+            items_for(2, &segs).last().copied()
+        } else {
+            None
+        };
+        enter(hwnd, mode, want);
         true
     } else {
         false
     }
+}
+
+fn in_tray_id(id: i32) -> bool {
+    id == TAPP || (id > TAPP && id < TAPP + 100) || matches!(id, LANG | WIFI_I | VOL_I | BAT_I | DEV_I | CLOCK | SHOWDESK | BELL)
 }
 
 pub(crate) unsafe fn on_keydown(hwnd: HWND, wp: WPARAM) -> bool {
@@ -227,16 +169,27 @@ pub(crate) unsafe fn on_keydown(hwnd: HWND, wp: WPARAM) -> bool {
             return true;
         }
         VK_RETURN | VK_SPACE => {
-            log(&format!("NAV activate id={cur} name={:?}", label_for(cur)));
+            log(&format!("NAV activate id={cur} name={:?}", crate::a11y_tree::label(cur)));
             click(cur, true, false);
             sync();
             InvalidateRect(hwnd, null(), 0);
             return true;
         }
+        // tray navigation uses arrows only; Tab does not walk the tray icons
+        VK_TAB if mode == 0 => return true,
         _ => {}
     }
     let shift = GetKeyState(VK_SHIFT as i32) < 0;
     let next = match vk {
+        VK_TAB if mode == 2 => {
+            if shift {
+                if at == 0 { leave(hwnd, true); return true; }
+                at - 1
+            } else {
+                if at + 1 >= items.len() { leave(hwnd, true); return true; }
+                at + 1
+            }
+        }
         VK_TAB => if shift { (at + items.len() - 1) % items.len() } else { (at + 1) % items.len() },
         VK_LEFT | VK_UP => (at + items.len() - 1) % items.len(),
         VK_RIGHT | VK_DOWN => (at + 1) % items.len(),
@@ -246,7 +199,7 @@ pub(crate) unsafe fn on_keydown(hwnd: HWND, wp: WPARAM) -> bool {
     };
     let id = items[next];
     NAV.set(Some((mode, id, prev)));
-    log(&format!("NAV focus id={id} name={:?}", label_for(id)));
+    log(&format!("NAV focus id={id} name={:?}", crate::a11y_tree::label(id)));
     sync();
     InvalidateRect(hwnd, null(), 0);
     true

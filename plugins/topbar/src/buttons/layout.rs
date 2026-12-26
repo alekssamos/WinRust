@@ -109,6 +109,11 @@ pub(crate) unsafe fn hit(hwnd: HWND, x: i32, y: i32) -> i32 {
     if !dropopen::inside(r.right, r.bottom, x, y) { return NONE; } // captured mouse events can be outside the bar
     // a side bar runs the same layout along its height
     let (x, l) = if vert() { (y, layout(r.bottom)) } else { (x, layout(r.right)) };
+    hit_layout(&l, x)
+}
+
+/// Hit test against a layout already computed for the bar's current size (the accessibility scan walks every pixel).
+pub(crate) unsafe fn hit_layout(l: &Layout, x: i32) -> i32 {
     let (sl, gear) = (i18n::style::start_left(), gear_on_bar());
     if mac_dock() {
         let n = primary_n() as i32;
@@ -123,7 +128,7 @@ pub(crate) unsafe fn hit(hwnd: HWND, x: i32, y: i32) -> i32 {
         if tw > 0 && x >= tx && x < tx + tw {
             return TASKVIEW;
         }
-        let bx = mac::bell_x(&l);
+        let bx = mac::bell_x(l);
         if mac::bell_w() > 0 && x >= bx && x < bx + mac::bell_w() {
             return BELL;
         }

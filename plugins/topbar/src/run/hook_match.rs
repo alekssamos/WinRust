@@ -85,6 +85,44 @@ pub(super) fn matches_emoji_hook(table: &i18n::shortcuts::Table, cur: u32, vk: u
         && !sc::ALL.iter().any(|&a| a.global() && table[a as usize].matches(sc::MOD_WIN, VK_OEM_1 as u32))
 }
 
+/// Desktop classes that hold the focus when only the desktop itself is active.
+pub(super) fn desktop_class(class: &str) -> bool {
+    matches!(class, "Progman" | "WorkerW" | "SHELLDLL_DefView")
+}
+
+/// Plain Tab / Shift+Tab on the desktop start the shell Tab ring (Start, taskbar, tray, Show desktop, desktop).
+pub(super) fn desktop_tab_mode(mods: u32, vk: u32, desktop: bool) -> Option<usize> {
+    (desktop && vk == VK_TAB as u32 && (mods == 0 || mods == sc::MOD_SHIFT)).then_some(if mods & sc::MOD_SHIFT != 0 { 3 } else { 2 })
+}
+
+pub(super) unsafe fn desktop_foreground() -> bool {
+    let fg = GetForegroundWindow();
+    if fg.is_null() {
+        return false;
+    }
+    let mut buf = [0u16; 64];
+    let n = GetClassNameW(fg, buf.as_mut_ptr(), 64).max(0) as usize;
+    if !desktop_class(&String::from_utf16_lossy(&buf[..n])) {
+        return false;
+    }
+    let mut pid = 0u32;
+    let tid = GetWindowThreadProcessId(fg, &mut pid);
+    let mut gti: GUITHREADINFO = core::mem::zeroed();
+    gti.cbSize = core::mem::size_of::<GUITHREADINFO>() as u32;
+    !(tid != 0 && GetGUIThreadInfo(tid, &mut gti) != 0 && gti.flags & GUI_POPUPMENUMODE != 0)
+}
+
+/// Tab on the desktop when Explorer's own taskbar is hidden: let the bar's ring take the key, also for injected events.
+pub(super) unsafe fn desktop_tab_hook(k: &KBDLLHOOKSTRUCT, down0: bool) -> bool {
+    if !down0 || k.vkCode != VK_TAB as u32 {
+        return false;
+    }
+    let cur = super::hook::held_mods(k);
+    let Some(mode) = desktop_tab_mode(cur, k.vkCode, desktop_foreground()) else { return false; };
+    PostMessageW(BAR.load(Relaxed) as HWND, crate::a11y::WM_NAV, mode, 0);
+    true
+}
+
 /// Whether this event is a new press of a Win+key shortcut, not the auto-repeat of the key in `held`.
 pub(super) fn first_press(held: &AtomicU32, vk: u32, down: bool) -> bool {
     down && held.swap(vk, Relaxed) != vk
@@ -95,6 +133,18 @@ pub(super) fn held_after(held: u32, vk: u32, down: bool) -> u32 {
     let win = matches!(vk as u16, VK_LWIN | VK_RWIN);
     let over = if down { win } else { held == vk };
     if over { 0 } else { held }
+}
+
+#[test]
+fn desktop_tab_ring_only_starts_on_the_desktop_without_other_modifiers() {
+    assert_eq!(desktop_tab_mode(0, VK_TAB as u32, true), Some(2));
+    assert_eq!(desktop_tab_mode(sc::MOD_SHIFT, VK_TAB as u32, true), Some(3));
+    assert_eq!(desktop_tab_mode(0, VK_TAB as u32, false), None);
+    assert_eq!(desktop_tab_mode(sc::MOD_WIN, VK_TAB as u32, true), None);
+    assert_eq!(desktop_tab_mode(sc::MOD_CONTROL, VK_TAB as u32, true), None);
+    assert_eq!(desktop_tab_mode(sc::MOD_ALT, VK_TAB as u32, true), None);
+    assert!(desktop_class("Progman") && desktop_class("WorkerW") && desktop_class("SHELLDLL_DefView"));
+    assert!(!desktop_class("Chrome_WidgetWin_1"));
 }
 
 #[test]

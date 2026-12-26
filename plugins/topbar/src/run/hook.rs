@@ -106,6 +106,9 @@ pub(crate) unsafe extern "system" fn kb_hook(n: i32, w: WPARAM, l: LPARAM) -> LR
                 WIN_HELD.store(0, Relaxed);
             }
         }
+        if super::hook_match::desktop_tab_hook(k, down0) {
+            return 1;
+        }
         if k.flags & LLKHF_INJECTED == 0 {
             WIN_HELD.store(held_after(WIN_HELD.load(Relaxed), k.vkCode, down0), Relaxed); // also when Win was let go first
             // the release of a key swallowed at key-down (SendInput blocked) is swallowed too
