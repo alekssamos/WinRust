@@ -181,6 +181,7 @@ fn show_panel(k: Kind, catalog: Option<std::thread::JoinHandle<()>>, activate: b
             }
             FH.set(hw);
             FLY.set(Some(k));
+            if k == Kind::Menu { crate::a11y_menu::init(hw); }
             if k == Kind::Cal { refresh_calendar(); }
             if k == Kind::Start {
                 start_changed();

@@ -245,6 +245,7 @@ pub(crate) unsafe fn min_windows(what: usize) {
         0 => {
             let v: Vec<HWND> = app_windows().into_iter().filter(|&w| IsIconic(w) == 0).collect();
             minimize(&v);
+            winrust_common::desktop_focus::focus_desktop();
             if !v.is_empty() {
                 MINIMIZED_ALL.set(v);
             }

@@ -163,6 +163,14 @@ pub(crate) unsafe fn on_keydown(hwnd: HWND, wp: WPARAM) -> bool {
         return true;
     }
     let at = items.iter().position(|&x| x == cur).unwrap_or(0);
+    let shift = GetKeyState(VK_SHIFT as i32) < 0;
+    if vk == VK_APPS || (vk == VK_F10 && shift) {
+        let id = cur;
+        leave(hwnd, false);
+        if id >= 1 { app_menu(hwnd, id); } else { click(id, false, false); }
+        if crate::fly::open_kind() == Some(crate::fly::Kind::Menu) { crate::fly::menu_focus_first(); }
+        return true;
+    }
     match vk {
         VK_ESCAPE => {
             leave(hwnd, true);
@@ -179,7 +187,6 @@ pub(crate) unsafe fn on_keydown(hwnd: HWND, wp: WPARAM) -> bool {
         VK_TAB if mode == 0 => return true,
         _ => {}
     }
-    let shift = GetKeyState(VK_SHIFT as i32) < 0;
     let next = match vk {
         VK_TAB if mode == 2 => {
             if shift {

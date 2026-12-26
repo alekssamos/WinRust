@@ -65,6 +65,9 @@ pub(super) unsafe fn on_mouse(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM, k: Kin
                 let o = act_at(k, x, y).map(|a| a.1);
                 let old = OVER.replace(o);
                 if old != o {
+                    if k == Kind::Menu && let Some(Act::Menu(i)) = o {
+                        super::menu_nav::hover_item(i as usize);
+                    }
                     hover_changed(hw, k, old, o);
                 }
             }

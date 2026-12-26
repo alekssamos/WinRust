@@ -119,6 +119,7 @@ mod bar_timer;
 mod bar_input;
 mod a11y;
 mod a11y_fly;
+mod a11y_menu;
 mod a11y_tree;
 mod startup;
 mod start_program; // the program Start opens instead of ours

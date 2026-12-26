@@ -80,6 +80,7 @@ pub fn menu(cx: i32, head: Option<(HICON, &'static str, String, String)>, items:
     MHEAD.set(head);
     MHEAD_ACT.set(None);
     MPICK.set(Some(Box::new(pick)));
+    super::menu_nav::reset();
     MCLOSE.set(None);
     MKEYS.set((String::new(), Vec::new()));
     MENU_X.set(cx); // center x along a horizontal bar, center y along a side bar

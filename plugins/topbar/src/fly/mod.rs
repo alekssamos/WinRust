@@ -8,7 +8,8 @@ mod bt;
 mod calendar;
 mod quick_time;
 mod tiles;
-pub(crate) mod menus; // the bar's right-click menu; its labels are shown in the settings' Bar menu page too
+pub(crate) mod menus;
+mod menu_nav; // the bar's right-click menu; its labels are shown in the settings' Bar menu page too
 mod admin;
 mod uninstall;
 pub(super) use admin::{Launcher, start_admin_key};
@@ -48,6 +49,7 @@ pub(crate) use panel::{move_over_pill, preview_type, toggle_month, typed};
 pub(crate) use pos::{move_menu, move_to_bar};
 pub use state::{MItem, sleep_now};
 pub(crate) use state::{menu_row_h, menu_width};
+pub(crate) use menu_nav::{focus_first as menu_focus_first, pick as menu_pick, select as menu_select, selected as menu_selected, snapshot as menu_snapshot};
 pub(crate) use sync::{bt_changed, radios_changed, wifi_changed};
 use reads::ReadSlot;
 pub(crate) use appicons::*;

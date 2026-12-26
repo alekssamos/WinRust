@@ -21,7 +21,7 @@ pub fn close() {
     draw::release_canvas();
     match FLY.replace(None) {
         Some(Kind::Start) => start_changed(),
-        Some(Kind::Menu) => { MPICK.take(); } // release a pin's shell context menu even on dismissal
+        Some(Kind::Menu) => { MPICK.take(); unsafe { crate::a11y_menu::reset(); } } // release a pin's shell context menu even on dismissal
         _ => {}
     }
     START_HW.store(0, Relaxed);

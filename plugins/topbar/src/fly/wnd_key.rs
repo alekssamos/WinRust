@@ -149,6 +149,7 @@ pub(super) unsafe fn on_key(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM, k: Kind)
                 InvalidateRect(hw, null(), 0);
             }
         }
+        WM_KEYDOWN if k == Kind::Menu && super::menu_nav::on_key(wp as u16) => return 0,
         WM_CHAR => {
             let Some(c) = typed_char(wp as u16) else { return 0 };
             if c == 27 {

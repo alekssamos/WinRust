@@ -166,6 +166,16 @@ pub(crate) unsafe fn on_keydown(hwnd: HWND, wp: WPARAM) -> bool {
     if len == 0 { return false; }
     let vk = wp as u16;
     let f = FOCUS.get().clamp(0, len as i32 - 1);
+    if vk == VK_APPS || (vk == VK_F10 && GetKeyState(VK_SHIFT as i32) < 0) {
+        if let Some(&ix) = hidden.get(f as usize) {
+            let click = TAPPS.with_borrow(|icons| {
+                let t = &icons[ix];
+                (t.hwnd, t.uid, t.cb, t.ver)
+            });
+            tray_click(click, false);
+            return true;
+        }
+    }
     match vk {
         VK_RETURN | VK_SPACE => {
             activate(hwnd, f);
